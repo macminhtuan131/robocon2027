@@ -21,7 +21,7 @@ def generate_launch_description():
     default_map = os.path.join(
         package_share,
         'robot_maps',
-        'robot1_map.yaml'
+        'robot1_demo_map.yaml'
     )
 
     nav2_params = os.path.join(
@@ -44,6 +44,7 @@ def generate_launch_description():
 
         launch_arguments={
             'namespace': 'robot1',
+            'use_namespace': 'True',
             'map': map_file,
             'use_sim_time': 'True',
             'autostart': 'True',

@@ -136,16 +136,18 @@ ros2 topic echo /robot1/scan
 ros2 topic echo /robot2/scan
 ros2 control list_controllers -c /robot1/controller_manager
 ros2 control list_controllers -c /robot2/controller_manager
-ros2 run tf2_ros tf2_echo robot1/odom robot1/base_link
-ros2 run tf2_ros tf2_echo robot2/odom robot2/base_link
+ros2 run tf2_ros tf2_echo robot1/odom robot1/base_link \
+  --ros-args -r /tf:=/robot1/tf -r /tf_static:=/robot1/tf_static
+ros2 run tf2_ros tf2_echo robot2/odom robot2/base_link \
+  --ros-args -r /tf:=/robot2/tf -r /tf_static:=/robot2/tf_static
 ```
 
 Drive test (TwistStamped):
 
 ```bash
-ros2 topic pub --rate 10 /robot1/diff_drive_controller/cmd_vel \
+ros2 topic pub --use-sim-time --rate 10 /robot1/diff_drive_controller/cmd_vel \
   geometry_msgs/msg/TwistStamped \
-  "{header: {stamp: {sec: 0, nanosec: 0}}, twist: {linear: {x: 0.15}, angular: {z: 0.0}}}"
+  "{header: {stamp: now}, twist: {linear: {x: 0.15}, angular: {z: 0.0}}}"
 ```
 
 Lift and gripper commands:
@@ -153,13 +155,20 @@ Lift and gripper commands:
 ```bash
 ros2 topic pub --once /robot1/lift_position_controller/commands \
   std_msgs/msg/Float64MultiArray "{data: [0.20]}"
+# Open gripper:
 ros2 topic pub --once /robot1/gripper_position_controller/commands \
-  std_msgs/msg/Float64MultiArray "{data: [0.15, 0.15]}"
+  std_msgs/msg/Float64MultiArray "{data: [-0.08, -0.08]}"
+# Grasp 350 mm cube:
+ros2 topic pub --once /robot1/gripper_position_controller/commands \
+  std_msgs/msg/Float64MultiArray "{data: [-0.035, -0.035]}"
+# Close gripper fully:
+ros2 topic pub --once /robot1/gripper_position_controller/commands \
+  std_msgs/msg/Float64MultiArray "{data: [0.08, 0.08]}"
 ```
 
-The gripper coordinate is per finger: 0.0 is open and approximately 0.0825 m
-is closed for the nominal 350 mm cube geometry. Verify axes and contact before
-grasp tests.
+The gripper coordinate is per finger in `[-0.0825, +0.0825]` m: `-0.08` m is
+open, approximately `-0.035` m grasps the nominal 350 mm cube, and `+0.08` m is
+fully closed. Verify axes and contact before grasp tests.
 
 ## Competition manager
 

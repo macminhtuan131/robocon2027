@@ -186,6 +186,21 @@
       </link>
     </model>
 
+    <!-- Outer arena perimeter walls (0.35 m tall so 2D LiDAR at z=0.25 m maps clean boundaries) -->
+    <model name="arena_perimeter_walls">
+      <static>true</static>
+      <link name="walls">
+        <collision name="wall_north_col"><pose>0 5.525 0.175 0 0 0</pose><geometry><box><size>11.10 0.05 0.35</size></box></geometry></collision>
+        <visual name="wall_north_vis"><pose>0 5.525 0.175 0 0 0</pose><geometry><box><size>11.10 0.05 0.35</size></box></geometry><material><ambient>0.35 0.20 0.08 1</ambient><diffuse>0.35 0.20 0.08 1</diffuse></material></visual>
+        <collision name="wall_south_col"><pose>0 -5.525 0.175 0 0 0</pose><geometry><box><size>11.10 0.05 0.35</size></box></geometry></collision>
+        <visual name="wall_south_vis"><pose>0 -5.525 0.175 0 0 0</pose><geometry><box><size>11.10 0.05 0.35</size></box></geometry><material><ambient>0.35 0.20 0.08 1</ambient><diffuse>0.35 0.20 0.08 1</diffuse></material></visual>
+        <collision name="wall_west_col"><pose>-5.525 0 0.175 0 0 0</pose><geometry><box><size>0.05 11.10 0.35</size></box></geometry></collision>
+        <visual name="wall_west_vis"><pose>-5.525 0 0.175 0 0 0</pose><geometry><box><size>0.05 11.10 0.35</size></box></geometry><material><ambient>0.35 0.20 0.08 1</ambient><diffuse>0.35 0.20 0.08 1</diffuse></material></visual>
+        <collision name="wall_east_col"><pose>5.525 0 0.175 0 0 0</pose><geometry><box><size>0.05 11.10 0.35</size></box></geometry></collision>
+        <visual name="wall_east_vis"><pose>5.525 0 0.175 0 0 0</pose><geometry><box><size>0.05 11.10 0.35</size></box></geometry><material><ambient>0.35 0.20 0.08 1</ambient><diffuse>0.35 0.20 0.08 1</diffuse></material></visual>
+      </link>
+    </model>
+
     <!-- ========================= -->
     <!-- BR ROBOT                   -->
     <!-- ========================= -->

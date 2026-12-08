@@ -1,5 +1,4 @@
 import json
-import time
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
@@ -25,9 +24,12 @@ class CompetitionManager(Node):
         self.timer = self.create_timer(0.2, self.tick)
         self.get_logger().info('Ready. Call /competition/start.')
 
+    def _now_sec(self):
+        return self.get_clock().now().nanoseconds / 1e9
+
     def start(self, req, res):
         self.blocks = {'robot1': set(), 'robot2': set()}
-        self.started = time.monotonic()
+        self.started = self._now_sec()
         self.running = True
         res.success, res.message = True, 'Match started; scores reset.'
         return res
@@ -43,7 +45,7 @@ class CompetitionManager(Node):
         self.blocks[robot].add(block_id.strip())
 
     def tick(self):
-        elapsed = 0.0 if self.started is None else time.monotonic() - self.started
+        elapsed = 0.0 if self.started is None else max(0.0, self._now_sec() - self.started)
         if self.running and elapsed >= self.duration:
             self.running = False
         data = {

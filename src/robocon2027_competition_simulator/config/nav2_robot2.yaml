@@ -1,6 +1,33 @@
 amcl:
   ros__parameters:
     use_sim_time: true
+    global_frame_id: robot2/map
+    odom_frame_id: robot2/odom
+    base_frame_id: robot2/base_footprint
+    scan_topic: /robot2/scan
+    map_topic: /robot2/map
+    tf_broadcast: true
+    transform_tolerance: 0.5
+    min_particles: 100
+    max_particles: 500
+    max_beams: 60
+    laser_model_type: likelihood_field
+    laser_min_range: 0.1
+    laser_max_range: 12.0
+    alpha1: 0.2
+    alpha2: 0.2
+    alpha3: 0.2
+    alpha4: 0.2
+    alpha5: 0.2
+    update_min_d: 0.1
+    update_min_a: 0.1
+    resample_interval: 1
+    set_initial_pose: true
+    initial_pose:
+      x: 0.0
+      y: 0.0
+      yaw: 0.0
+      z: 0.0
 bt_navigator:
   ros__parameters:
     use_sim_time: true
@@ -9,9 +36,55 @@ bt_navigator:
     odom_topic: /robot2/diff_drive_controller/odom
     bt_loop_duration: 10
     default_server_timeout: 20
+collision_monitor:
+  ros__parameters:
+    use_sim_time: true
+    base_frame_id: robot2/base_footprint
+    odom_frame_id: robot2/odom
+    cmd_vel_in_topic: /robot2/cmd_vel_smoothed
+    cmd_vel_out_topic: /robot2/diff_drive_controller/cmd_vel
+    state_topic: collision_monitor_state
+    transform_tolerance: 0.2
+    source_timeout: 1.0
+    base_shift_correction: false
+    stop_pub_timeout: 2.0
+    polygons:
+    - PolygonStop
+    PolygonStop:
+      type: polygon
+      points: '[[0.35, 0.30], [0.35, -0.30], [-0.35, -0.30], [-0.35, 0.30]]'
+      action_type: stop
+      min_points: 4
+      visualize: true
+      enabled: true
+    observation_sources:
+    - scan
+    scan:
+      type: scan
+      topic: /robot2/scan
+      min_height: 0.05
+      max_height: 2.0
+      enabled: true
+    enable_stamped_cmd_vel: true
+docking_server:
+  ros__parameters:
+    use_sim_time: true
+    dock_plugins:
+    - simple_dock
+    simple_dock:
+      plugin: opennav_docking::SimpleChargingDock
+      docking_threshold: 0.05
+      staging_x_offset: -0.7
+    controller_frequency: 50.0
+    initial_perception_timeout: 5.0
+    wait_charge_timeout: 5.0
+    dock_approach_timeout: 30.0
+    undock_linear_tolerance: 0.05
+    undock_angular_tolerance: 0.1
 controller_server:
   ros__parameters:
     use_sim_time: true
+    enable_stamped_cmd_vel: true
     controller_frequency: 15.0
     min_x_velocity_threshold: 0.001
     min_y_velocity_threshold: 0.001
@@ -48,6 +121,11 @@ planner_server:
 behavior_server:
   ros__parameters:
     use_sim_time: true
+    enable_stamped_cmd_vel: true
+    local_frame: robot2/odom
+    global_frame: robot2/map
+    robot_base_frame: robot2/base_footprint
+    transform_tolerance: 0.2
     costmap_topic: local_costmap/costmap_raw
     footprint_topic: local_costmap/published_footprint
     cycle_frequency: 10.0
@@ -72,14 +150,15 @@ velocity_smoother:
     smoothing_frequency: 20.0
     scale_velocities: false
     feedback: OPEN_LOOP
-    cmd_vel_in_topic: /robot2/cmd_vel
-    cmd_vel_out_topic: /robot2/diff_drive_controller/cmd_vel
+    cmd_vel_in_topic: /robot2/cmd_vel_nav
+    cmd_vel_out_topic: /robot2/cmd_vel_smoothed
     max_velocity: [0.5, 0.0, 1.0]
     min_velocity: [-0.3, 0.0, -1.0]
     max_accel: [0.5, 0.0, 1.0]
     max_decel: [-0.5, 0.0, -1.0]
     odom_topic: /robot2/diff_drive_controller/odom
     velocity_timeout: 1.0
+    enable_stamped_cmd_vel: true
 local_costmap:
   local_costmap:
     ros__parameters:
@@ -108,10 +187,12 @@ local_costmap:
           raytrace_min_range: 0.1
           obstacle_max_range: 8.0
           obstacle_min_range: 0.1
+          inf_is_valid: true
       inflation_layer:
         plugin: nav2_costmap_2d::InflationLayer
         inflation_radius: 0.55
         cost_scaling_factor: 3.0
+      initial_transform_timeout: 60.0
 global_costmap:
   global_costmap:
     ros__parameters:
@@ -142,10 +223,12 @@ global_costmap:
           raytrace_min_range: 0.1
           obstacle_max_range: 8.0
           obstacle_min_range: 0.1
+          inf_is_valid: true
       inflation_layer:
         plugin: nav2_costmap_2d::InflationLayer
         inflation_radius: 0.55
         cost_scaling_factor: 3.0
+      initial_transform_timeout: 60.0
 lifecycle_manager_navigation:
   ros__parameters:
     use_sim_time: true

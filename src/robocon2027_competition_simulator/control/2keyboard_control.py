@@ -40,7 +40,16 @@ Lưu ý:
 class RobotTeleop(Node):
 
     def __init__(self):
-        super().__init__('robot_teleop')
+        super().__init__(
+            'robot2_teleop',
+            parameter_overrides=[
+                rclpy.parameter.Parameter(
+                    'use_sim_time',
+                    rclpy.Parameter.Type.BOOL,
+                    True,
+                )
+            ],
+        )
 
         # Publishers
         self.cmd_vel_pub = self.create_publisher(
@@ -72,16 +81,16 @@ class RobotTeleop(Node):
         self.max_angular_speed = 4.00  # rad/s
 
         # Lift joint limits (edit to match your URDF)
-        self.lift_min = -0.50          # m
-        self.lift_max = 0.50           # m
+        self.lift_min = -0.1          # m
+        self.lift_max = 1.2           # m
         self.lift_step = 0.02          # m
         self.lift_position = 0.00
 
         # Gripper limits (edit to match your URDF)
-        self.gripper_min = 0.01        # m or rad
-        self.gripper_max = 0.085        # m or rad
+        self.gripper_min = -0.08        # m or rad
+        self.gripper_max = 0.08        # m or rad
         self.gripper_step = 0.02
-        self.gripper_position = 0.10   # Start at assumed open position
+        self.gripper_position = -0.08
 
         # Current base velocity
         self.linear_x = 0.0
@@ -101,7 +110,7 @@ class RobotTeleop(Node):
         msg = TwistStamped()
 
         msg.header.stamp = self.get_clock().now().to_msg()
-        msg.header.frame_id = 'base_footprint'
+        msg.header.frame_id = 'robot2/base_footprint'
 
         msg.twist.linear.x = self.linear_x
         msg.twist.angular.z = self.angular_z
@@ -123,9 +132,12 @@ class RobotTeleop(Node):
             f'angular={angular:.2f} rad/s'
         )
 
-    def publish_position(self, publisher, position):
+    def publish_position(self, publisher, positions):
         msg = Float64MultiArray()
-        msg.data = [float(position)]
+        if isinstance(positions, (list, tuple)):
+            msg.data = [float(p) for p in positions]
+        else:
+            msg.data = [float(positions)]
         publisher.publish(msg)
 
     def lift_up(self):
@@ -151,31 +163,31 @@ class RobotTeleop(Node):
         )
 
     def gripper_open(self):
-        self.gripper_position = min(
-            self.gripper_position + self.gripper_step,
-            self.gripper_max
-        )
-        self.publish_position(
-            self.gripper_pub,
-            self.gripper_position
-        )
-
-        self.get_logger().info(
-            f'Gripper position: {self.gripper_position:.3f}'
-        )
-
-    def gripper_close(self):
         self.gripper_position = max(
             self.gripper_position - self.gripper_step,
             self.gripper_min
         )
         self.publish_position(
             self.gripper_pub,
-            self.gripper_position
+            [self.gripper_position, self.gripper_position]
         )
 
         self.get_logger().info(
-            f'Gripper position: {self.gripper_position:.3f}'
+            f'Gripper position: [{self.gripper_position:.3f}, {self.gripper_position:.3f}]'
+        )
+
+    def gripper_close(self):
+        self.gripper_position = min(
+            self.gripper_position + self.gripper_step,
+            self.gripper_max
+        )
+        self.publish_position(
+            self.gripper_pub,
+            [self.gripper_position, self.gripper_position]
+        )
+
+        self.get_logger().info(
+            f'Gripper position: [{self.gripper_position:.3f}, {self.gripper_position:.3f}]'
         )
 
     def handle_key(self, key):

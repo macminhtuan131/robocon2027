@@ -59,32 +59,28 @@ class Robot1PickPlace(Node):
                                '/robot1/lift_position_controller/commands')
         self.declare_parameter('gripper_topic',
                                '/robot1/gripper_position_controller/commands')
-        # Initial pose assumptions (điều chỉnh cho khớp với vị trí spawn của robot1)
         self.declare_parameter('send_init_pose', True)
-        self.declare_parameter('init_x', -4.5)
-        self.declare_parameter('init_y', -4.5)
+        self.declare_parameter('init_x', 0.0)
+        self.declare_parameter('init_y', 0.0)
         self.declare_parameter('init_yaw', 0.0)
         self.declare_parameter('init_pose_wait_sec', 5.0)
-        
-        # Pose assumptions: cube_r1_01 near (-3.7, -3.7), platform at (0, 0).
-        # Robot faces +X at pickup/place; the gripper is mounted at the front.
-        self.declare_parameter('pickup_x', -1.5)
-        self.declare_parameter('pickup_y', -4.0)
+
+        self.declare_parameter('pickup_x', 1.5)
+        self.declare_parameter('pickup_y', 1.0)
         self.declare_parameter('pickup_yaw', 0.0)
-        self.declare_parameter('place_x', -3.5)
-        self.declare_parameter('place_y', 4.0)
+        self.declare_parameter('place_x', 2.0)
+        self.declare_parameter('place_y', 1.2)
         self.declare_parameter('place_yaw', 0.0)
-        self.declare_parameter('retreat_x', -1.0)
-        self.declare_parameter('retreat_y', 4.2)
+        self.declare_parameter('retreat_x', 1.0)
+        self.declare_parameter('retreat_y', 0.8)
         self.declare_parameter('retreat_yaw', 0.0)
 
-        # Controller setpoints (metres/radians as applicable)
         self.declare_parameter('lift_pick', 0.0)
         self.declare_parameter('lift_carry', 0.30)
         self.declare_parameter('lift_place', 0.0)
         self.declare_parameter('lift_clear', 0.30)
         self.declare_parameter('gripper_open', -0.08)
-        self.declare_parameter('gripper_close', 0.08)
+        self.declare_parameter('gripper_close', -0.035)
         self.declare_parameter('joint_tolerance', 0.015)
         self.declare_parameter('joint_timeout_sec', 8.0)
         self.declare_parameter('phase_pause_sec', 1.0)
@@ -183,7 +179,9 @@ class Robot1PickPlace(Node):
 
         msg = PoseWithCovarianceStamped()
         msg.header.frame_id = self.map_frame
-        msg.header.stamp = self.get_clock().now().to_msg()
+        # Use stamp=0 (latest TF) so AMCL does not extrapolate into the future.
+        msg.header.stamp.sec = 0
+        msg.header.stamp.nanosec = 0
         msg.pose.pose.position.x = x
         msg.pose.pose.position.y = y
         msg.pose.pose.position.z = 0.0
@@ -324,27 +322,24 @@ class Robot1PickPlace(Node):
                 f"y={self.get_parameter('init_y').value:.2f}, "
                 f"yaw={self.get_parameter('init_yaw').value:.2f}")
             else:
-                self.enter(Phase.NAV_PICK)
                 self.send_nav_goal(
-                self.get_parameter('pickup_x').value,
-                self.get_parameter('pickup_y').value,
-                self.get_parameter('pickup_yaw').value,
-                Phase.NAV_PICK)
-            return
-        if self.phase == Phase.INIT_POSE:
-            # Gửi lặp lại mỗi 0.5s trong thời gian chờ để đảm bảo AMCL/SLAM nhận được
-            if now - self.last_init_pose_time >= 0.50:
-                self.publish_initial_pose()
-                self.last_init_pose_time = now
-                wait_sec = float(self.get_parameter('init_pose_wait_sec').value)
-                if now - self.phase_started >= wait_sec:
-                    self.enter(Phase.NAV_PICK)
-                    self.send_nav_goal(
                     self.get_parameter('pickup_x').value,
                     self.get_parameter('pickup_y').value,
                     self.get_parameter('pickup_yaw').value,
                     Phase.NAV_PICK)
-                return
+            return
+        if self.phase == Phase.INIT_POSE:
+            if now - self.last_init_pose_time >= 0.50:
+                self.publish_initial_pose()
+                self.last_init_pose_time = now
+            wait_sec = float(self.get_parameter('init_pose_wait_sec').value)
+            if now - self.phase_started >= wait_sec:
+                self.send_nav_goal(
+                    self.get_parameter('pickup_x').value,
+                    self.get_parameter('pickup_y').value,
+                    self.get_parameter('pickup_yaw').value,
+                    Phase.NAV_PICK)
+            return
         if self.phase in (Phase.NAV_PICK, Phase.NAV_PLACE, Phase.NAV_RETREAT):
             if self.nav_goal_done:
                 self.nav_goal_active = False
@@ -388,11 +383,21 @@ class Robot1PickPlace(Node):
             return
 
         if self.phase == Phase.CLOSE_GRIPPER:
+            fingers = [
+                self.full_joint_name('left_finger_joint'),
+                self.full_joint_name('right_finger_joint'),
+            ]
             ok = self.command_until_reached(
-                'gripper', self.get_parameter('gripper_close').value,
-                [self.full_joint_name('left_finger_joint'),
-                 self.full_joint_name('right_finger_joint')])
-            if ok and now - self.phase_started >= pause:
+                'gripper', self.get_parameter('gripper_close').value, fingers)
+            stalled = (
+                now - self.phase_started >= 0.5 and
+                all(name in self.joint_positions
+                    and name in self.joint_velocities
+                    and self.joint_positions[name] >= -0.045
+                    and abs(self.joint_velocities[name]) < 0.005
+                    for name in fingers)
+            )
+            if (ok or stalled) and now - self.phase_started >= pause:
                 self.grasp_sensor_value = (
                     self.grasp_sensor_value if self.grasp_sub else None)
                 self.enter(Phase.VERIFY_GRASP,
@@ -430,7 +435,6 @@ class Robot1PickPlace(Node):
                 'lift', self.get_parameter('lift_carry').value,
                 [self.full_joint_name('lift_joint')])
             if ok and now - self.phase_started >= pause:
-                self.enter(Phase.NAV_PLACE)
                 self.send_nav_goal(
                     self.get_parameter('place_x').value,
                     self.get_parameter('place_y').value,
@@ -466,7 +470,6 @@ class Robot1PickPlace(Node):
                 'lift', self.get_parameter('lift_clear').value,
                 [self.full_joint_name('lift_joint')])
             if ok and now - self.phase_started >= pause:
-                self.enter(Phase.NAV_RETREAT)
                 self.send_nav_goal(
                     self.get_parameter('retreat_x').value,
                     self.get_parameter('retreat_y').value,

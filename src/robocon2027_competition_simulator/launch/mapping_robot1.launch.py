@@ -36,8 +36,8 @@ def generate_launch_description():
                 'use_sim_time': True,
                 # Tắt bond để tránh lỗi bad_weak_ptr
                 'use_lifecycle_manager': False,
-                'min_laser_range': 0.30,
-                'max_laser_range': 8.0,
+                'min_laser_range': 0.42,
+                'max_laser_range': 11.8,
                 'map_frame': 'robot1/map',
                 'odom_frame': 'robot1/odom',
                 'base_frame': 'robot1/base_footprint',

@@ -7,9 +7,10 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
+    GroupAction,
     IncludeLaunchDescription,
     OpaqueFunction,
-    LogError,
+
     LogInfo,
     RegisterEventHandler,
     TimerAction,
@@ -19,7 +20,7 @@ from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessExit, OnProcessStart
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration
-from launch_ros.actions import Node
+from launch_ros.actions import Node, PushROSNamespace
 
 
 CONTROLLERS = (
@@ -144,21 +145,24 @@ def make_robot(ns, x, y, yaw, color, package_share):
         get_package_share_directory('nav2_bringup'),
         'launch', 'navigation_launch.py',
     )
-    nav2 = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(nav2_launch_file),
-        launch_arguments={
-            'namespace': ns,
-            'use_sim_time': 'True',
-            'autostart': 'True',
-            'params_file': os.path.join(
-                package_share, 'config', f'nav2_{ns}.yaml'
-            ),
-            'use_composition': 'False',
-            # Do not respawn a node that repeatedly segfaults; expose the
-            # original error instead of creating a rapid crash/restart loop.
-            'respawn': 'False',
-        }.items(),
-    )
+    nav2 = GroupAction([
+        PushROSNamespace(ns),
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(nav2_launch_file),
+            launch_arguments={
+                'namespace': ns,
+                'use_sim_time': 'True',
+                'autostart': 'True',
+                'params_file': os.path.join(
+                    package_share, 'config', f'nav2_{ns}.yaml'
+                ),
+                'use_composition': 'False',
+                # Do not respawn a node that repeatedly segfaults; expose the
+                # original error instead of creating a rapid crash/restart loop.
+                'use_respawn': 'False',
+            }.items(),
+        ),
+    ])
 
     return {
         'namespace': ns,
@@ -221,9 +225,9 @@ def make_cube_grid(context):
     if min(nx, ny, nz) < 1 or size <= 0.0 or gap < 0.0 or delay < 0.0:
         raise ValueError('Cube counts and size must be positive; gap/delay cannot be negative.')
 
-    rgba = ' '.join(f'{v:1.0f}' for v in color)
-    rgba_red = ' '.join(f'{v:1.0f}' for v in color_red) 
-    rgba_yellow = ' '.join(f'{v:1.0f}' for v in color_yellow) 
+    rgba = ' '.join(f'{v:.3f}' for v in color)
+    rgba_red = ' '.join(f'{v:.3f}' for v in color_red)
+    rgba_yellow = ' '.join(f'{v:.3f}' for v in color_yellow)
     spawns = []
     index = 0
     for iz in range(nz):
@@ -364,7 +368,7 @@ def make_cube_grid(context):
       <inertial>
         <mass>0.22</mass>
         <inertia>
-          <ixx>0.01225</ixx><iyy>0.01225</iyy><izz>0.01225</izz>
+          <ixx>0.00147</ixx><iyy>0.00147</iyy><izz>0.00147</izz>
           <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
         </inertia>
       </inertial>
@@ -400,13 +404,13 @@ def make_cube_grid(context):
                     output='screen',
                 ))
 
-    footprint_x = nx * size + max(0, nx - 1) * gap
-    footprint_y = ny * size + max(0, ny - 1) * gap
-    footprint_z = nz * size
+    sky_footprint_x = sky_nx * size_sky + max(0, sky_nx - 1) * sky_gap
+    sky_footprint_y = sky_ny * size_sky + max(0, sky_ny - 1) * sky_gap
+    sky_footprint_z = sky_nz * size_sky
     print(
-        f'[cube_grid] Spawning {index} cubes; footprint '
-        f'{footprint_x:.2f} x {footprint_y:.2f} x {footprint_z:.2f} m; '
-        f'first cube center=({origin_x:.2f}, {origin_y:.2f}).'
+        f'[cube_grid] Spawning {index} sky cubes; footprint '
+        f'{sky_footprint_x:.2f} x {sky_footprint_y:.2f} x {sky_footprint_z:.2f} m; '
+        f'first cube center=(-0.60, -4.60).'
     )
     # Stagger create requests so Gazebo receives them one at a time.
     return [TimerAction(
@@ -521,7 +525,7 @@ def generate_launch_description():
     def robot_ready_callback(robot_name):
         def _on_exit(event, context):
             if event.returncode != 0:
-                return [LogError(
+                return [LogInfo(
                     msg=f'[{robot_name}] controller spawner failed '
                         f'(exit code {event.returncode}); stopping staged startup.'
                 )]
@@ -568,7 +572,7 @@ def generate_launch_description():
         def after_spawn(event, context, scan_bridge=robot['scan_bridge'],
                         first_spawner=spawners[0], robot_name=ns):
             if event.returncode != 0:
-                return [LogError(
+                return [LogInfo(
                     msg=f'[{robot_name}] Gazebo spawn failed '
                         f'(exit code {event.returncode}); controller startup skipped.'
                 )]
@@ -591,7 +595,7 @@ def generate_launch_description():
             def next_controller(event, context, next_action=next_spawner,
                                 robot_name=ns, current_name=controller_name):
                 if event.returncode != 0:
-                    return [LogError(
+                    return [LogInfo(
                         msg=f'[{robot_name}] {current_name} failed '
                             f'(exit code {event.returncode}); remaining controllers skipped.'
                     )]

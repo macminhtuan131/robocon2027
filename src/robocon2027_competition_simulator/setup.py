@@ -6,10 +6,10 @@ data = [('share/ament_index/resource_index/packages', ['resource/' + name]),
         ('share/' + name, ['package.xml'])]
 for folder in ['launch', 'control', 'config', 'robot_maps', 'models', 'worlds', 'urdf', 'rviz']:
     for p in Path(folder).rglob('*'):
-        if p.is_file():
+        if p.is_file() and '__pycache__' not in p.parts and p.suffix not in ('.pyc', '.pyo'):
             data.append((str(Path('share') / name / p.parent), [str(p)]))
 setup(
-    name=name, version='0.1.0', packages=[name], data_files=data,
+    name=name, version='0.1.0', packages=[name, 'control'], data_files=data,
     install_requires=['setuptools'], zip_safe=True,
     maintainer='Simulation Team', maintainer_email='team@example.com',
     description='Two robot competition simulation', license='Apache-2.0',

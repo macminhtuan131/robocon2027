@@ -40,7 +40,16 @@ Lưu ý:
 class RobotTeleop(Node):
 
     def __init__(self):
-        super().__init__('robot_teleop')
+        super().__init__(
+            'robot1_teleop',
+            parameter_overrides=[
+                rclpy.parameter.Parameter(
+                    'use_sim_time',
+                    rclpy.Parameter.Type.BOOL,
+                    True,
+                )
+            ],
+        )
 
         # Publishers
         self.cmd_vel_pub = self.create_publisher(
@@ -81,7 +90,7 @@ class RobotTeleop(Node):
         self.gripper_min = -0.08        # m or rad
         self.gripper_max = 0.08        # m or rad
         self.gripper_step = 0.01
-        self.gripper_position = 0.10   # Start at assumed open position
+        self.gripper_position = -0.08
 
         # Current base velocity
         self.linear_x = 0.0
@@ -101,7 +110,7 @@ class RobotTeleop(Node):
         msg = TwistStamped()
 
         msg.header.stamp = self.get_clock().now().to_msg()
-        msg.header.frame_id = 'base_footprint'
+        msg.header.frame_id = 'robot1/base_footprint'
 
         msg.twist.linear.x = self.linear_x
         msg.twist.angular.z = self.angular_z
@@ -153,11 +162,10 @@ class RobotTeleop(Node):
         )
 
     def gripper_open(self):
-        self.gripper_position = min(
-            self.gripper_position + self.gripper_step,
-            self.gripper_max
+        self.gripper_position = max(
+            self.gripper_position - self.gripper_step,
+            self.gripper_min
         )
-        # Gửi mảng 2 phần tử cho cả 2 ngón kẹp [left_finger, right_finger]
         self.publish_position(
             self.gripper_pub,
             [self.gripper_position, self.gripper_position]
@@ -167,11 +175,10 @@ class RobotTeleop(Node):
         )
 
     def gripper_close(self):
-        self.gripper_position = max(
-            self.gripper_position - self.gripper_step,
-            self.gripper_min
+        self.gripper_position = min(
+            self.gripper_position + self.gripper_step,
+            self.gripper_max
         )
-        # Gửi mảng 2 phần tử cho cả 2 ngón kẹp [left_finger, right_finger]
         self.publish_position(
             self.gripper_pub,
             [self.gripper_position, self.gripper_position]
