@@ -3,21 +3,20 @@ Cách tạo mô phỏng này:  [Howtodothis.md](Howtodothis.md)
 
 # Two-robot competition simulation — ROS 2 Lyrical / Gazebo Sim Jetty
 
-Reference workspace for an 11 m × 11 m arena, two 600 mm skid-steer robots,
-350 mm cubic blocks (0.6 kg), physical two-finger grippers, separate SLAM
-Toolbox/Nav2 stacks, and a competition timer/scoreboard.
+The main Gazebo world models the 11 × 11 m ABU Robocon 2027 V1.1 field,
+including the ground zones, ramps, stairs, Transfer Areas, six L1 Building
+Spots, four L2 Building Spots, and both Mustika pillars. The world origin is
+at the center of the ground floor, with red on negative X and blue on positive X.
 
-## Assumptions that must be checked against the official field
-- Cubes are 350 × 350 × 350 mm and 0.6 kg.
-- The robot has a separate 1 m × 1 m start pad at each corner; its five cubes are in an adjacent 0.8 m × 0.8 m pickup zone. Robot 1's pickup cluster is centred near (-3.5, -3.5) m and robot 2's near (3.5, 3.5) m. Four cubes are on the floor (2 × 2) and a fifth is stacked on one of them. Five cubes cannot all fit side-by-side.
-- The 500 × 500 mm centre platform is the stacking target.
-- Four ordinary driven wheels are configured as skid-steer (left pair/right
-  pair), not mecanum.
-- Grasping is physical: finger collisions, contact and friction; no fixed-joint
-  attach/detach trick is used.
-- This is a source baseline, not a binary-tested deployment. Verify package
-  names, plugin loading, TF, topic remappings and contact behavior on the
-  actual ROS Lyrical + Jetty installation.
+Each team starts with 20 Earth Blocks in stacks of two. The 12 red/blue Sky
+Blocks follow the layout and orientations in Rulebook Figure 4. The Mustika
+starts on the ground pillar with the L2 receptacle empty.
+
+The two existing skid-steer robots spawn on the outer Start/Retry Zones, one
+per side, and use physical two-finger grippers. Separate SLAM Toolbox and Nav2
+stacks are configured. The bundled demo maps and pick-and-place waypoints were
+made for the earlier arena and need to be regenerated or recalibrated for this
+field.
 
 ## Install (Ubuntu 26.04 / ROS 2 Lyrical / Gazebo Jetty)
 
@@ -181,14 +180,85 @@ After independently verifying that a cube has been stably stacked, a strategy
 may report its unique ID:
 
 ```bash
-ros2 topic pub --once /competition/robot1/placed_block std_msgs/msg/String "{data: 'cube_r1_01'}"
-ros2 topic pub --once /competition/robot2/placed_block std_msgs/msg/String "{data: 'cube_r2_01'}"
+ros2 topic pub --once /competition/robot1/placed_block std_msgs/msg/String "{data: 'cube_red_01'}"
+ros2 topic pub --once /competition/robot2/placed_block std_msgs/msg/String "{data: 'cube_blue_01'}"
 ros2 topic echo /competition/scoreboard
 ```
 
 The starter scoreboard trusts these event reports; it does not yet inspect
 Gazebo object poses or contacts. For official judging, implement a referee
 plugin/state estimator that verifies cube position, height, stability and ID.
+
+## Gazebo Earth Block transfer practice
+
+```bash
+ros2 launch robocon2027_competition_simulator competition.launch.py transfer_demo:=true
+```
+
+This practice setup prepositions the red team's TR near Storage and BR on
+Level 1. TR takes the top Earth Block from the front storage column, drives up
+the ramp, releases it onto the Transfer Area, and backs away. BR uses its own
+LiDAR, IMU, and odometry to find and lift the block. The robots run separate
+controllers and do not exchange signals.
+
+The practice referee observes Gazebo poses on its own. It awards 5 points once
+the carried block settles completely inside the Transfer Area and TR withdraws.
+The scoreboard retains those points after BR lifts it.
+
+```bash
+ros2 topic echo /competition/scoreboard
+```
+
+## Gazebo Builder Robot tower practice
+
+```bash
+ros2 launch robocon2027_competition_simulator competition.launch.py tower_demo:=true
+```
+
+This untimed practice setup starts BR on Level 1 with two Earth Blocks and a red-up
+Sky Block already in the Transfer Area. BR uses its simulated onboard camera,
+LiDAR, IMU, altimeter, and joint feedback to build on the shared L1 Building
+Spot. It then crosses the 300 mm step with its retractable wheel axles and
+uses its wrist to flip a blue-up Sky Block on a staged L2 tower. The tower
+fixture uses existing game objects and keeps the official field geometry.
+Use `tower_demo:=l1` to repeat stacking on its own, or `tower_demo:=l2` to
+repeat the climb and cap flip from the foot of the step.
+
+## Gazebo Mustika mission practice
+
+```bash
+ros2 launch robocon2027_competition_simulator competition.launch.py mustika_demo:=true
+```
+
+This untimed red-team practice starts with two complete towers, one on the
+shared Level 1 Building Spot. TR checks the towers with its onboard camera,
+retrieves the Mustika from the ground pillar, and holds it over the Transfer
+Area. BR uses its own sensors to receive the Mustika directly, climb to Level 2,
+and release it into the Central Pillar receptacle.
+
+The practice referee uses Gazebo contacts and poses to verify the mandate,
+handover, and enshrinement. It awards the 250 mission points once the Mustika is
+stable in the receptacle. Read the practice result on `/competition/scoreboard`.
+
+## Gazebo timed match trial
+
+```bash
+ros2 launch robocon2027_competition_simulator competition.launch.py timed_match:=true
+```
+
+Start the match after the four robots and their controllers are ready.
+
+```bash
+ros2 service call /competition/start std_srvs/srv/Trigger "{}"
+ros2 topic echo /competition/scoreboard --full-length
+```
+
+Each team starts with a Transporter and Builder in its Start/Retry Zones and
+attempts one Earth Block delivery and Level 1 foundation. An independent
+referee tracks Gazebo object poses and gripper contacts. At 180 simulation
+seconds it publishes the final score and pauses Gazebo. The supplied
+strategies exercise the Earth Block route. The untimed practices above
+exercise complete towers, Level 2 climbing, and Mustika enshrinement.
 
 ## Physical-grasp calibration
 

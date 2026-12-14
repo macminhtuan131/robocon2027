@@ -3,6 +3,18 @@
   <xacro:arg name="prefix" default="robot1/"/>
   <xacro:arg name="robot_ns" default="robot1"/>
   <xacro:arg name="robot_color" default="blue"/>
+  <xacro:arg name="transfer_imu" default="false"/>
+  <xacro:arg name="tower_builder" default="false"/>
+  <xacro:arg name="mustika_camera" default="false"/>
+  <xacro:arg name="controller_file" default=""/>
+  <xacro:arg name="match_contacts" default="false"/>
+  <xacro:property name="tower" value="${'$(arg tower_builder)' == 'true'}"/>
+  <xacro:property name="base_width" value="${0.50 if tower else 0.60}"/>
+  <xacro:property name="finger_parent" value="${p + ('wrist' if tower else 'lift_carriage')}"/>
+  <xacro:property name="finger_x" value="${-0.08 if tower else 0.12}"/>
+  <xacro:property name="finger_z" value="${0.0 if tower else -0.02}"/>
+  <xacro:property name="mustika_gripper" value="${tower and '$(arg mustika_camera)' == 'true'}"/>
+  <xacro:property name="finger_extension" value="${0.16 if mustika_gripper else 0.0}"/>
   <xacro:property name="p" value="$(arg prefix)"/>
   <xacro:property name="body_color" value="$(arg robot_color)"/>
   <material name="blue"><color rgba="0.08 0.18 0.45 1"/></material>
@@ -13,23 +25,61 @@
   <link name="${p}base_footprint"/>
   <link name="${p}base_link">
     <inertial><mass value="18"/><inertia ixx="0.9" ixy="0" ixz="0" iyy="0.9" iyz="0" izz="1.4"/></inertial>
-    <visual><geometry><box size="0.60 0.60 0.16"/></geometry><material name="${body_color}"/></visual>
-    <collision><geometry><box size="0.60 0.60 0.16"/></geometry></collision>
+    <visual><geometry><box size="0.60 ${base_width} 0.16"/></geometry><material name="${body_color}"/></visual>
+    <collision><geometry><box size="0.60 ${base_width} 0.16"/></geometry></collision>
   </link>
   <joint name="${p}base_fixed" type="fixed"><parent link="${p}base_footprint"/><child link="${p}base_link"/><origin xyz="0 0 0.15"/></joint>
 
-  <xacro:macro name="wheel" params="n x y">
+  <xacro:macro name="wheel" params="n x y parent:=base_link radius:=0.075 wheel_z:=-0.075">
     <link name="${p}${n}">
       <inertial><mass value="0.8"/><inertia ixx="0.002" ixy="0" ixz="0" iyy="0.002" iyz="0" izz="0.002"/></inertial>
-      <visual><origin rpy="1.5707963 0 0"/><geometry><cylinder radius="0.075" length="0.05"/></geometry><material name="black"/></visual>
-      <collision><origin rpy="1.5707963 0 0"/><geometry><cylinder radius="0.075" length="0.05"/></geometry></collision>
+      <visual><origin rpy="1.5707963 0 0"/><geometry><cylinder radius="${radius}" length="0.05"/></geometry><material name="black"/></visual>
+      <collision><origin rpy="1.5707963 0 0"/><geometry><cylinder radius="${radius}" length="0.05"/></geometry></collision>
     </link>
-    <joint name="${p}${n}_joint" type="continuous"><parent link="${p}base_link"/><child link="${p}${n}"/><origin xyz="${x} ${y} -0.075"/><axis xyz="0 1 0"/><limit effort="60" velocity="100"/></joint>
+    <joint name="${p}${n}_joint" type="continuous"><parent link="${p}${parent}"/><child link="${p}${n}"/><origin xyz="${x} ${y} ${wheel_z}"/><axis xyz="0 1 0"/><limit effort="60" velocity="100"/></joint>
   </xacro:macro>
-  <xacro:wheel n="left_front_wheel" x="0.225" y="0.275"/>
-  <xacro:wheel n="left_rear_wheel" x="-0.225" y="0.275"/>
-  <xacro:wheel n="right_front_wheel" x="0.225" y="-0.275"/>
-  <xacro:wheel n="right_rear_wheel" x="-0.225" y="-0.275"/>
+  <xacro:unless value="${tower}">
+    <xacro:wheel n="left_front_wheel" x="0.225" y="0.275"/>
+    <xacro:wheel n="left_rear_wheel" x="-0.225" y="0.275"/>
+    <xacro:wheel n="right_front_wheel" x="0.225" y="-0.275"/>
+    <xacro:wheel n="right_rear_wheel" x="-0.225" y="-0.275"/>
+  </xacro:unless>
+  <xacro:macro name="climbing_axle" params="group x">
+    <xacro:climbing_wheel group="${group}" side="left" x="${x}" y="0.225"/>
+    <xacro:climbing_wheel group="${group}" side="right" x="${x}" y="-0.225"/>
+  </xacro:macro>
+  <xacro:macro name="climbing_wheel" params="group side x y">
+    <link name="${p}${side}_${group}_leg">
+      <inertial><mass value="0.25"/><inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.001"/></inertial>
+      <visual><origin xyz="0 0 0.21"/><geometry><box size="0.035 0.035 0.42"/></geometry><material name="steel"/></visual>
+    </link>
+    <joint name="${p}${side}_${group}_extend_joint" type="prismatic">
+      <parent link="${p}base_link"/><child link="${p}${side}_${group}_leg"/>
+      <origin xyz="${x} ${y} -0.095"/><axis xyz="0 0 -1"/>
+      <limit lower="-0.035" upper="0.42" effort="450" velocity="0.15"/>
+      <dynamics damping="8" friction="2"/>
+    </joint>
+    <xacro:wheel n="${side}_${group}_wheel" x="0" y="0"
+                 parent="${side}_${group}_leg" radius="0.055" wheel_z="0"/>
+  </xacro:macro>
+  <xacro:if value="${tower}">
+    <xacro:climbing_axle group="front" x="0.24"/>
+    <xacro:climbing_axle group="fore_middle" x="0.08"/>
+    <xacro:climbing_axle group="aft_middle" x="-0.08"/>
+    <xacro:climbing_axle group="rear" x="-0.24"/>
+    <link name="${p}wrist">
+      <inertial><origin xyz="-0.12 0 0"/><mass value="0.18"/>
+        <inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.001"/>
+      </inertial>
+      <visual><origin xyz="-0.14 0 0"/><geometry><box size="0.055 0.14 0.055"/></geometry><material name="steel"/></visual>
+    </link>
+    <joint name="${p}wrist_joint" type="revolute">
+      <parent link="${p}lift_carriage"/><child link="${p}wrist"/>
+      <origin xyz="0.20 0 -0.02"/><axis xyz="0 1 0"/>
+      <limit lower="-3.16" upper="3.16" effort="60" velocity="0.85"/>
+      <dynamics damping="4" friction="1"/>
+    </joint>
+  </xacro:if>
 
   <link name="${p}lift_carriage">
     <inertial><mass value="1.2"/><inertia ixx="0.02" ixy="0" ixz="0" iyy="0.02" iyz="0" izz="0.02"/></inertial>
@@ -38,19 +88,29 @@
   </link>
   <joint name="${p}lift_joint" type="prismatic"><parent link="${p}base_link"/><child link="${p}lift_carriage"/><origin xyz="0.34 0 0.02"/><axis xyz="0 0 1"/><limit lower="-0.2" upper="1.3" effort="120" velocity="0.20"/><dynamics damping="8" friction="2"/></joint>
 
+  <xacro:macro name="mustika_stop">
+    <xacro:if value="${mustika_gripper}">
+      <!-- The sphere can roll along the closed fingers during withdrawal. -->
+      <visual><origin xyz="0.275 0 0.05"/><geometry><box size="0.02 0.025 0.06"/></geometry><material name="blue"/></visual>
+      <collision name="mustika_stop"><origin xyz="0.275 0 0.05"/><geometry><box size="0.02 0.025 0.06"/></geometry></collision>
+    </xacro:if>
+  </xacro:macro>
+
   <link name="${p}left_finger">
     <inertial><mass value="0.25"/><inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.001"/></inertial>
-    <visual><geometry><box size="0.25 0.025 0.05"/></geometry><material name="blue"/></visual>
-    <collision><geometry><box size="0.25 0.025 0.05"/></geometry></collision>
+    <visual><origin xyz="${finger_extension / 2} 0 0"/><geometry><box size="${0.25 + finger_extension} 0.025 0.05"/></geometry><material name="blue"/></visual>
+    <collision><origin xyz="${finger_extension / 2} 0 0"/><geometry><box size="${0.25 + finger_extension} 0.025 0.05"/></geometry></collision>
+    <xacro:mustika_stop/>
   </link>
-  <joint name="${p}left_finger_joint" type="prismatic"><parent link="${p}lift_carriage"/><child link="${p}left_finger"/><origin xyz="0.12 0.15 -0.02"/><axis xyz="0 -1 0"/><limit lower="-0.0825" upper="0.0825" effort="150" velocity="0.08"/><dynamics damping="5" friction="1"/></joint>
+  <joint name="${p}left_finger_joint" type="prismatic"><parent link="${finger_parent}"/><child link="${p}left_finger"/><origin xyz="${finger_x} 0.15 ${finger_z}"/><axis xyz="0 -1 0"/><limit lower="-0.0825" upper="0.0825" effort="150" velocity="0.08"/><dynamics damping="5" friction="1"/></joint>
 
   <link name="${p}right_finger">
     <inertial><mass value="0.25"/><inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.001"/></inertial>
-    <visual><geometry><box size="0.25 0.025 0.05"/></geometry><material name="blue"/></visual>
-    <collision><geometry><box size="0.25 0.025 0.05"/></geometry></collision>
+    <visual><origin xyz="${finger_extension / 2} 0 0"/><geometry><box size="${0.25 + finger_extension} 0.025 0.05"/></geometry><material name="blue"/></visual>
+    <collision><origin xyz="${finger_extension / 2} 0 0"/><geometry><box size="${0.25 + finger_extension} 0.025 0.05"/></geometry></collision>
+    <xacro:mustika_stop/>
   </link>
-  <joint name="${p}right_finger_joint" type="prismatic"><parent link="${p}lift_carriage"/><child link="${p}right_finger"/><origin xyz="0.12 -0.15 -0.02"/><axis xyz="0 1 0"/><limit lower="-0.0825" upper="0.0825" effort="150" velocity="0.08"/><dynamics damping="5" friction="1"/></joint>
+  <joint name="${p}right_finger_joint" type="prismatic"><parent link="${finger_parent}"/><child link="${p}right_finger"/><origin xyz="${finger_x} -0.15 ${finger_z}"/><axis xyz="0 1 0"/><limit lower="-0.0825" upper="0.0825" effort="150" velocity="0.08"/><dynamics damping="5" friction="1"/></joint>
 
   <link name="${p}laser_link">
     <inertial><mass value="0.1"/><inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/></inertial>
@@ -86,6 +146,39 @@
   </sensor>
 </gazebo>
 
+  <xacro:if value="$(arg transfer_imu)">
+    <gazebo reference="${p}base_link">
+      <sensor name="transfer_imu" type="imu">
+        <always_on>true</always_on>
+        <update_rate>50</update_rate>
+        <topic>/$(arg robot_ns)/imu</topic>
+      </sensor>
+    </gazebo>
+  </xacro:if>
+
+  <xacro:if value="${tower or '$(arg mustika_camera)' == 'true'}">
+    <gazebo reference="${p}base_link">
+      <sensor name="builder_camera" type="logical_camera">
+        <pose>0 0 0.14 0 0 0</pose>
+        <always_on>true</always_on><update_rate>15</update_rate>
+        <topic>/$(arg robot_ns)/builder_camera</topic>
+        <logical_camera>
+          <near>0.15</near><far>3.0</far>
+          <horizontal_fov>${1.65 if '$(arg mustika_camera)' == 'false' else 2.15}</horizontal_fov>
+          <aspect_ratio>1.25</aspect_ratio>
+        </logical_camera>
+      </sensor>
+    </gazebo>
+  </xacro:if>
+  <xacro:if value="${tower}">
+    <gazebo reference="${p}base_link">
+      <sensor name="builder_altimeter" type="altimeter">
+        <always_on>true</always_on><update_rate>30</update_rate>
+        <topic>/$(arg robot_ns)/builder_altimeter</topic>
+      </sensor>
+    </gazebo>
+  </xacro:if>
+
   <ros2_control name="GazeboSimSystem" type="system">
     <hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>
     <xacro:macro name="wheel_interface" params="n">
@@ -93,12 +186,41 @@
     </xacro:macro>
     <xacro:wheel_interface n="left_front_wheel"/><xacro:wheel_interface n="left_rear_wheel"/>
     <xacro:wheel_interface n="right_front_wheel"/><xacro:wheel_interface n="right_rear_wheel"/>
+    <xacro:macro name="climbing_interfaces" params="group">
+      <xacro:leg_interface n="left_${group}"/>
+      <xacro:leg_interface n="right_${group}"/>
+      <xacro:wheel_interface n="left_${group}_wheel"/>
+      <xacro:wheel_interface n="right_${group}_wheel"/>
+    </xacro:macro>
+    <xacro:macro name="leg_interface" params="n">
+      <joint name="${p}${n}_extend_joint"><command_interface name="position"/><state_interface name="position"/><state_interface name="velocity"/></joint>
+    </xacro:macro>
+    <xacro:if value="${tower}">
+      <xacro:leg_interface n="left_front"/><xacro:leg_interface n="right_front"/>
+      <xacro:climbing_interfaces group="fore_middle"/>
+      <xacro:climbing_interfaces group="aft_middle"/>
+      <xacro:leg_interface n="left_rear"/><xacro:leg_interface n="right_rear"/>
+      <joint name="${p}wrist_joint"><command_interface name="position"/><state_interface name="position"/><state_interface name="velocity"/></joint>
+    </xacro:if>
     <joint name="${p}lift_joint"><command_interface name="position"><param name="min">-0.2</param><param name="max">1.30</param></command_interface><state_interface name="position"/><state_interface name="velocity"/></joint>
     <joint name="${p}left_finger_joint"><command_interface name="position"><param name="min">-0.0825</param><param name="max">0.0825</param></command_interface><state_interface name="position"/><state_interface name="velocity"/></joint>
     <joint name="${p}right_finger_joint"><command_interface name="position"><param name="min">-0.0825</param><param name="max">0.0825</param></command_interface><state_interface name="position"/><state_interface name="velocity"/></joint>
   </ros2_control>
 <!-- Cấu hình ma sát cao và chống trượt cho ngón kẹp trái -->
+  <xacro:macro name="match_contact_sensor" params="finger">
+    <xacro:if value="$(arg match_contacts)">
+      <sensor name="${finger}_contact" type="contact">
+        <topic>/competition/contacts/$(arg robot_ns)/${finger}</topic>
+        <always_on>true</always_on><update_rate>50</update_rate>
+        <contact>
+          <collision>${p}${finger}_collision</collision>
+          <topic>/competition/contacts/$(arg robot_ns)/${finger}</topic>
+        </contact>
+      </sensor>
+    </xacro:if>
+  </xacro:macro>
   <gazebo reference="${p}left_finger">
+    <xacro:match_contact_sensor finger="left_finger"/>
     <collision>
       <surface>
         <friction>
@@ -121,6 +243,7 @@
 
   <!-- Cấu hình ma sát cao và chống trượt cho ngón kẹp phải -->
   <gazebo reference="${p}right_finger">
+    <xacro:match_contact_sensor finger="right_finger"/>
     <collision>
       <surface>
         <friction>
@@ -142,7 +265,17 @@
   </gazebo>
   <gazebo>
     <plugin filename="libgz_ros2_control-system.so" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
-      <parameters>$(find robocon2027_competition_simulator)/config/controllers_$(arg robot_ns).yaml</parameters>
+      <xacro:if value="${'$(arg controller_file)' != ''}">
+        <parameters>$(arg controller_file)</parameters>
+      </xacro:if>
+      <xacro:unless value="${'$(arg controller_file)' != ''}">
+        <xacro:if value="${tower}">
+          <parameters>$(find robocon2027_competition_simulator)/config/controllers_tower_builder.yaml</parameters>
+        </xacro:if>
+        <xacro:unless value="${tower}">
+          <parameters>$(find robocon2027_competition_simulator)/config/controllers_$(arg robot_ns).yaml</parameters>
+        </xacro:unless>
+      </xacro:unless>
       <controller_manager_prefix_node_name>controller_manager</controller_manager_prefix_node_name>
       <ros>
         <namespace>/$(arg robot_ns)</namespace>

@@ -1,0 +1,4 @@
+# Neutral material. The SDF supplies field colors.
+newmtl field
+Ka 0.8 0.8 0.8
+Kd 0.8 0.8 0.8

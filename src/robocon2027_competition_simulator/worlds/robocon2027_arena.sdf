@@ -17,6 +17,10 @@
             name="gz::sim::systems::UserCommands"/>
     <plugin filename="gz-sim-scene-broadcaster-system"
             name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <plugin filename="gz-sim-logical-camera-system" name="gz::sim::systems::LogicalCamera"/>
+    <plugin filename="gz-sim-altimeter-system" name="gz::sim::systems::Altimeter"/>
+    <plugin filename="gz-sim-contact-system" name="gz::sim::systems::Contact"/>
     <plugin
       filename="gz-sim-sensors-system"
       name="gz::sim::systems::Sensors">
@@ -34,7 +38,7 @@
         <scene>scene</scene>
         <ambient_light>0.4 0.4 0.4</ambient_light>
         <background_color>0.8 0.8 0.8</background_color>
-        <camera_pose>-6 0 6 0 0.5 0</camera_pose>
+        <camera_pose>0 -10 14 0 0.95 1.570796327</camera_pose>
       </plugin>
 
       <!-- Cho phép dùng chuột xoay, zoom góc nhìn 3D -->
@@ -48,6 +52,15 @@
         </gz-gui>
       </plugin>
       <plugin filename="InteractiveViewControl" name="Interactive view control">
+        <gz-gui>
+          <property key="resizable" type="bool">false</property>
+          <property key="width" type="double">5</property>
+          <property key="height" type="double">5</property>
+          <property key="state" type="string">floating</property>
+          <property key="showTitleBar" type="bool">false</property>
+        </gz-gui>
+      </plugin>
+      <plugin filename="CameraTracking" name="Camera tracking">
         <gz-gui>
           <property key="resizable" type="bool">false</property>
           <property key="width" type="double">5</property>
@@ -94,6 +107,7 @@
     <scene>
       <ambient>0.5 0.5 0.5 1</ambient>
       <background>0.1 0.1 0.1 1</background>
+      <grid>false</grid>
       <shadows>false</shadows>
     </scene>
 
@@ -153,67 +167,70 @@
       <cast_shadows>0</cast_shadows>
     </light>
 
-    <!-- ========================= -->
-    <!-- ROBOTCON 2027 FIELD       -->
-    <!-- ========================= -->
-
+    <!-- V1.1 field in world coordinates. -->
     <include>
       <uri>model://robocon2027_field</uri>
-      <name>robocon2027_field</name>
-      <pose>0 0 0 1.57079632679 0 0</pose>
     </include>
 
-    <!-- ========================= -->
-    <!-- PHYSICS GROUND             -->
-    <!-- ========================= -->
+    <!-- Red storage. Ten columns, with two Earth Blocks per column. -->
+    <include><uri>model://red_earth_block</uri><name>cube_red_01</name><pose>-3.76 4.81 0.175 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_02</name><pose>-4.13 4.81 0.175 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_03</name><pose>-4.5 4.81 0.175 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_04</name><pose>-4.87 4.81 0.175 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_05</name><pose>-5.24 4.81 0.175 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_06</name><pose>-3.76 5.19 0.175 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_07</name><pose>-4.13 5.19 0.175 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_08</name><pose>-4.5 5.19 0.175 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_09</name><pose>-4.87 5.19 0.175 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_10</name><pose>-5.24 5.19 0.175 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_11</name><pose>-3.76 4.81 0.525 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_12</name><pose>-4.13 4.81 0.525 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_13</name><pose>-4.5 4.81 0.525 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_14</name><pose>-4.87 4.81 0.525 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_15</name><pose>-5.24 4.81 0.525 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_16</name><pose>-3.76 5.19 0.525 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_17</name><pose>-4.13 5.19 0.525 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_18</name><pose>-4.5 5.19 0.525 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_19</name><pose>-4.87 5.19 0.525 0 0 0</pose></include>
+    <include><uri>model://red_earth_block</uri><name>cube_red_20</name><pose>-5.24 5.19 0.525 0 0 0</pose></include>
 
-    <model name="ground_collision">
-      <static>true</static>
+    <!-- Blue storage. Ten columns, with two Earth Blocks per column. -->
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_01</name><pose>3.76 4.81 0.175 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_02</name><pose>4.13 4.81 0.175 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_03</name><pose>4.5 4.81 0.175 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_04</name><pose>4.87 4.81 0.175 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_05</name><pose>5.24 4.81 0.175 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_06</name><pose>3.76 5.19 0.175 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_07</name><pose>4.13 5.19 0.175 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_08</name><pose>4.5 5.19 0.175 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_09</name><pose>4.87 5.19 0.175 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_10</name><pose>5.24 5.19 0.175 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_11</name><pose>3.76 4.81 0.525 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_12</name><pose>4.13 4.81 0.525 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_13</name><pose>4.5 4.81 0.525 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_14</name><pose>4.87 4.81 0.525 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_15</name><pose>5.24 4.81 0.525 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_16</name><pose>3.76 5.19 0.525 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_17</name><pose>4.13 5.19 0.525 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_18</name><pose>4.5 5.19 0.525 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_19</name><pose>4.87 5.19 0.525 0 0 0</pose></include>
+    <include><uri>model://blue_earth_block</uri><name>cube_blue_20</name><pose>5.24 5.19 0.525 0 0 0</pose></include>
 
-      <link name="ground">
+    <!-- Rulebook Figure 4, north to south and west to east. The center is empty. -->
+    <include><uri>model://sky_block</uri><name>cube_sky_01</name><pose>-0.4 -3.85 0.1 0 0 -1.57079633</pose></include>
+    <include><uri>model://sky_block</uri><name>cube_sky_02</name><pose>0 -3.85 0.1 0 0 0</pose></include>
+    <include><uri>model://sky_block</uri><name>cube_sky_03</name><pose>0.4 -3.85 0.1 0 0 1.57079633</pose></include>
+    <include><uri>model://sky_block</uri><name>cube_sky_04</name><pose>-0.2 -4.05 0.1 0 0 3.14159265</pose></include>
+    <include><uri>model://sky_block</uri><name>cube_sky_05</name><pose>0.2 -4.05 0.1 0 0 3.14159265</pose></include>
+    <include><uri>model://sky_block</uri><name>cube_sky_06</name><pose>-0.4 -4.25 0.1 0 0 1.57079633</pose></include>
+    <include><uri>model://sky_block</uri><name>cube_sky_07</name><pose>0.4 -4.25 0.1 0 0 -1.57079633</pose></include>
+    <include><uri>model://sky_block</uri><name>cube_sky_08</name><pose>-0.2 -4.45 0.1 0 0 0</pose></include>
+    <include><uri>model://sky_block</uri><name>cube_sky_09</name><pose>0.2 -4.45 0.1 0 0 0</pose></include>
+    <include><uri>model://sky_block</uri><name>cube_sky_10</name><pose>-0.4 -4.65 0.1 0 0 -1.57079633</pose></include>
+    <include><uri>model://sky_block</uri><name>cube_sky_11</name><pose>0 -4.65 0.1 0 0 3.14159265</pose></include>
+    <include><uri>model://sky_block</uri><name>cube_sky_12</name><pose>0.4 -4.65 0.1 0 0 1.57079633</pose></include>
 
-        <collision name="ground_collision">
-          <pose>0 0 -0.05 0 0 0</pose>
-
-          <geometry>
-            <box>
-              <size>11.05 11.05 0.10</size>
-            </box>
-          </geometry>
-
-        </collision>
-
-      </link>
-    </model>
-
-    <!-- Outer arena perimeter walls (0.35 m tall so 2D LiDAR at z=0.25 m maps clean boundaries) -->
-    <model name="arena_perimeter_walls">
-      <static>true</static>
-      <link name="walls">
-        <collision name="wall_north_col"><pose>0 5.525 0.175 0 0 0</pose><geometry><box><size>11.10 0.05 0.35</size></box></geometry></collision>
-        <visual name="wall_north_vis"><pose>0 5.525 0.175 0 0 0</pose><geometry><box><size>11.10 0.05 0.35</size></box></geometry><material><ambient>0.35 0.20 0.08 1</ambient><diffuse>0.35 0.20 0.08 1</diffuse></material></visual>
-        <collision name="wall_south_col"><pose>0 -5.525 0.175 0 0 0</pose><geometry><box><size>11.10 0.05 0.35</size></box></geometry></collision>
-        <visual name="wall_south_vis"><pose>0 -5.525 0.175 0 0 0</pose><geometry><box><size>11.10 0.05 0.35</size></box></geometry><material><ambient>0.35 0.20 0.08 1</ambient><diffuse>0.35 0.20 0.08 1</diffuse></material></visual>
-        <collision name="wall_west_col"><pose>-5.525 0 0.175 0 0 0</pose><geometry><box><size>0.05 11.10 0.35</size></box></geometry></collision>
-        <visual name="wall_west_vis"><pose>-5.525 0 0.175 0 0 0</pose><geometry><box><size>0.05 11.10 0.35</size></box></geometry><material><ambient>0.35 0.20 0.08 1</ambient><diffuse>0.35 0.20 0.08 1</diffuse></material></visual>
-        <collision name="wall_east_col"><pose>5.525 0 0.175 0 0 0</pose><geometry><box><size>0.05 11.10 0.35</size></box></geometry></collision>
-        <visual name="wall_east_vis"><pose>5.525 0 0.175 0 0 0</pose><geometry><box><size>0.05 11.10 0.35</size></box></geometry><material><ambient>0.35 0.20 0.08 1</ambient><diffuse>0.35 0.20 0.08 1</diffuse></material></visual>
-      </link>
-    </model>
-
-    <!-- ========================= -->
-    <!-- BR ROBOT                   -->
-    <!-- ========================= -->
-
-    <!-- <include>
-      <uri>model://br_robot</uri>
-      <name>BR</name>
-
-      X=-4, Y=-4, Z=0.5
-      <pose>-4 -4 0.5 0 0 0</pose>
-
-    </include> -->
-
+    <!-- The ball rests on the rim of the ground pillar. The L2 receptacle starts empty. -->
+    <include><uri>model://mustika</uri><name>mustika</name><pose>0 4.25 0.555 0 0 0</pose></include>
   </world>
-
 </sdf>
